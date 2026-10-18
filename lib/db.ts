@@ -7,3 +7,4 @@ const globalForDb = globalThis as unknown as { sqlClient?: ReturnType<typeof pos
 const client = globalForDb.sqlClient ?? postgres(connectionString, { max: 5, idle_timeout: 20, connect_timeout: 15, prepare: false });
 if (process.env.NODE_ENV !== "production") globalForDb.sqlClient = client;
 export const db = drizzle(client);
+export const sqlClient = client;

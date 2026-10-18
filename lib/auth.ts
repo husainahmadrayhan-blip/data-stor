@@ -16,11 +16,11 @@ export async function createSession(userId: number) {
 export async function getCurrentUser() {
   const jar = await cookies(); const token = jar.get(COOKIE_NAME)?.value;
   if (!token) return null;
-  const rows = await db.select({ id: appUsers.id, username: appUsers.username, role: appUsers.role, approved: appUsers.approved })
+  const rows = await db.select({ id: appUsers.id, username: appUsers.username, role: appUsers.role, approved: appUsers.approved, accountStatus: appUsers.accountStatus })
     .from(appSessions).innerJoin(appUsers, eq(appSessions.userId, appUsers.id))
     .where(and(eq(appSessions.id, hashToken(token)), gt(appSessions.expiresAt, new Date()))).limit(1);
   const user = rows[0];
-  if (!user || !user.approved) return null;
+  if (!user || !user.approved || user.accountStatus !== "approved") return null;
   return user;
 }
 export async function requireUser() { return await getCurrentUser(); }

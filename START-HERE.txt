@@ -6,10 +6,12 @@ BRN VERIFIED — SECURE ACCESS BUILD
 4) Run: npm run db:generate
 5) Run: npm run db:migrate
 6) Run: npm run db:setup
-7) Put your own CSV file in the project folder and run: npm run db:import-csv
-8) Run: npm run dev
-9) Open http://localhost:3001/login and sign in with the Admin credentials.
-10) Users register at /register; approve them from /admin.
+7) Review database/migrations/0001_wallet_and_unlocks.sql, then run: npm run db:migrate-wallets
+8) Put your own CSV file in the project folder and run: npm run db:import-csv -- path/to/file.csv
+9) Run: npm run dev
+10) Open http://localhost:3001/login and sign in with the Admin credentials.
+11) Users register at /register; approve them from /admin/users. Manage virtual wallets from /admin/wallets.
 
-Before deploying, set the same environment variables in Vercel. Never upload .env.local or private CSV data to GitHub.
+Wallet credits are internal virtual balances, not real deposits or withdrawable money. Each unlock costs ৳30.
+Before deploying, set the same environment variables in Vercel. Never upload .env.local, database dumps, or private CSV data to GitHub. Obtain explicit approval before applying the wallet migration to production.
 This source has not been deployed or tested against your Neon database; verify build and access controls before using real data.

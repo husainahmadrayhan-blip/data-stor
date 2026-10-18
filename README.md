@@ -5,9 +5,12 @@ A Next.js 15 + TypeScript application for secure birth-record searching with Dri
 ## Overview
 - Public users can request access to the app via `/register`.
 - Accounts remain pending until an administrator approves them.
-- Only approved users can access the search pages and protected record APIs.
-- Admins can approve, revoke, and inspect user access from `/admin`.
-- Search results may be copied in a fixed output format for internal documentation or handoff.
+- Only approved users can access search pages, wallet data, and protected record APIs.
+- Search is available by name and date; BRN/BRC cannot be used as search criteria.
+- Locked search results never return a full BRN to the browser. An approved user's own purchase is required to reveal it.
+- Each record unlock costs a fixed server-side ৳30 and can be charged only once per user and record.
+- The virtual wallet cannot be withdrawn, transferred, or exchanged for cash. There is no payment gateway or automatic credit.
+- Admins can approve, reject, suspend, reactivate accounts, inspect wallet ledgers, and issue audited virtual credits.
 
 ## Prerequisites
 - Node.js 20 or newer
@@ -26,9 +29,11 @@ A Next.js 15 + TypeScript application for secure birth-record searching with Dri
    `npm run db:setup`
 6. Run migrations for the project schema:
    `npm run db:migrate`
-7. Start the development app:
+7. Apply the additive wallet and unlock migration:
+   `npm run db:migrate-wallets`
+8. Start the development app:
    `npm run dev`
-8. Open `http://localhost:3001`
+9. Open `http://localhost:3001`
 
 ## Environment variables
 Create a `.env.local` file with values like:
@@ -46,7 +51,17 @@ Keep `.env.local` out of source control and never publish real credentials in th
 - `npm run db:generate` creates migration files in `drizzle/`.
 - `npm run db:migrate` applies migrations.
 - `npm run db:setup` creates the access-control tables used by login sessions and user approvals.
+- `npm run db:migrate-wallets` transactionally adds account status, virtual wallets, an append-only credit/debit ledger, per-user record unlocks, rate-limit counters, and admin account-status audit records. It uses additive/idempotent DDL and does not grant credits or import records.
 - Avoid destructive migrations and never drop or overwrite live production data without explicit approval.
+- For production, review `database/migrations/0001_wallet_and_unlocks.sql` and obtain explicit approval before applying it to the production database.
+
+## Wallet, unlock, and admin behavior
+- Search shows names, DOB, and gender; the BRN is masked until the signed-in approved user pays the fixed ৳30 virtual unlock price.
+- The server locks the user's wallet row and commits the debit ledger row and unique unlock row in a single transaction. Duplicate unlock calls for that same user and record return the existing purchase without charging again.
+- Admin wallet credits are limited to approved non-admin accounts, whole taka from ৳1 to ৳100,000 per credit, and require a reason plus an idempotency key. There is a per-admin hourly credit rate limit.
+- Unlock requests have a per-user rate limit. Failed and successful attempts are counted; already-purchased records remain idempotently readable.
+- Users can inspect only their own wallet and transaction history. Admin endpoints and pages enforce role checks server-side.
+- Credits are manual internal accounting entries only; they do not represent verified payments, deposits, or withdrawable funds.
 
 ## CSV import
 The CSV import script accepts a file with these columns:
@@ -79,10 +94,10 @@ npm test
 npm run build
 ```
 
-The test suite includes date validation, leap-year checks, BRN validation, duplicate BRN handling, and empty-field cases.
+The test suite includes date validation, leap-year checks, BRN validation, CSV duplicate handling, locked-record BRN redaction, unlock pricing, record-ID validation, and admin credit validation. Real PostgreSQL concurrency and route authorization tests require a dedicated test database; they are not represented as passed by the local unit suite.
 
 ## GitHub upload
-1. Ensure the repo is private and does not contain `.env.local`, raw CSVs, or personal records.
+1. Prefer a private repository for this sensitive application. If the repository is public, upload source code only: never add `.env.local`, raw CSVs, database dumps, or personal records.
 2. Initialize or use the correct Git remote if available.
 3. Stage only intended project files.
 4. Commit with a clear message.
@@ -96,8 +111,9 @@ The test suite includes date validation, leap-year checks, BRN validation, dupli
 4. Use the existing project build command:
    `npm run build`
 5. Keep the app environment isolated from public secrets.
-6. Run schema setup from a trusted environment before first production use.
+6. Review and explicitly approve the additive wallet migration before running `npm run db:migrate-wallets` against production.
 7. Test the login flow, approval flow, denied access, and authorized search flow before opening access to users.
+8. Add `DATABASE_URL`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD` in Vercel Environment Variables; never commit or log their values.
 
 ## Initial admin setup and security guidance
 - The bootstrap admin account is created by matching the configured `ADMIN_USERNAME` and `ADMIN_PASSWORD` during first login.
