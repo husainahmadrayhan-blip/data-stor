@@ -96,3 +96,22 @@ export const adminAuditLogs = pgTable("admin_audit_logs", {
 }, (t) => ({
   targetCreatedIdx: index("admin_audit_logs_target_created_idx").on(t.targetUserId, t.createdAt),
 }));
+
+export const paymentRequests = pgTable("payment_requests", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  userId: integer("user_id").notNull().references(() => appUsers.id, { onDelete: "cascade" }),
+  paymentNumber: varchar("payment_number", { length: 20 }).notNull().default("01747697869"),
+  senderNumber: varchar("sender_number", { length: 20 }).notNull(),
+  trxId: varchar("trx_id", { length: 100 }).notNull().unique(),
+  amount: integer("amount").notNull(),
+  status: varchar("status", { length: 20 }).notNull().default("pending"),
+  adminNote: varchar("admin_note", { length: 300 }),
+  reviewedByAdminId: integer("reviewed_by_admin_id").references(() => appUsers.id),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  amountCheck: check("payment_requests_amount_check", sql`${t.amount} > 0 and ${t.amount} <= 100000`),
+  statusCheck: check("payment_requests_status_check", sql`${t.status} in ('pending', 'verified', 'rejected')`),
+  userCreatedIdx: index("payment_requests_user_created_idx").on(t.userId, t.createdAt),
+  statusCreatedIdx: index("payment_requests_status_created_idx").on(t.status, t.createdAt),
+}));

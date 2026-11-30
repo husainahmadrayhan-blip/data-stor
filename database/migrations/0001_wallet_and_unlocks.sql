@@ -63,3 +63,23 @@ CREATE TABLE IF NOT EXISTS admin_audit_logs (
 
 CREATE INDEX IF NOT EXISTS admin_audit_logs_target_created_idx
   ON admin_audit_logs(target_user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS payment_requests (
+  id BIGSERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+  payment_number VARCHAR(20) NOT NULL DEFAULT '01747697869',
+  sender_number VARCHAR(20) NOT NULL,
+  trx_id VARCHAR(100) NOT NULL UNIQUE,
+  amount INTEGER NOT NULL CHECK (amount > 0 AND amount <= 100000),
+  status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'verified', 'rejected')),
+  admin_note VARCHAR(300),
+  reviewed_by_admin_id INTEGER REFERENCES app_users(id),
+  reviewed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS payment_requests_user_created_idx
+  ON payment_requests(user_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS payment_requests_status_created_idx
+  ON payment_requests(status, created_at DESC);

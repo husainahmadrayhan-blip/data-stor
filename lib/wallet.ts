@@ -1,5 +1,6 @@
 import type { TransactionSql } from "postgres";
 
+export const PAYMENT_RECEIVER_NUMBER = "01747697869";
 export const RECORD_UNLOCK_PRICE = 30;
 export const MAX_WALLET_CREDIT = 100_000;
 export const MAX_WALLET_BALANCE = 2_000_000_000;
@@ -8,6 +9,32 @@ export function parseRecordId(value: string): number | null {
   if (!/^[1-9]\d{0,14}$/.test(value)) return null;
   const id = Number(value);
   return Number.isSafeInteger(id) ? id : null;
+}
+
+export function normalizeDigits(value: string): string {
+  return String(value || "").replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
+}
+
+export function validatePaymentSubmissionInput(body: unknown): {
+  senderNumber: string;
+  trxId: string;
+  amount: number;
+} | null {
+  if (!body || typeof body !== "object") return null;
+  const input = body as Record<string, unknown>;
+  const senderNumber = normalizeDigits(String(input.senderNumber ?? "")).replace(/\D/g, "");
+  const trxId = String(input.trxId ?? "").trim().toUpperCase();
+  const amount = Number(input.amount);
+  if (
+    !/^01[3-9]\d{8}$/.test(senderNumber) ||
+    !/^[A-Z0-9_-]{4,64}$/.test(trxId) ||
+    !Number.isInteger(amount) ||
+    amount < 1 ||
+    amount > MAX_WALLET_CREDIT
+  ) {
+    return null;
+  }
+  return { senderNumber, trxId, amount };
 }
 
 export function validateCreditInput(body: unknown): {
