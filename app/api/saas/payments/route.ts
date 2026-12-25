@@ -33,9 +33,9 @@ export async function POST(request: NextRequest) {
   try { body = await request.json(); } catch { return NextResponse.json({ error: "সঠিক তথ্য দিন।" }, { status: 400 }); }
   const input = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const packageId = Number(input.packageId);
-  const senderNumber = typeof input.senderNumber === "string" ? input.senderNumber.replace(/\\D/g, "") : "";
+  const senderNumber = typeof input.senderNumber === "string" ? input.senderNumber.replace(/\D/g, "") : "";
   const trxId = typeof input.trxId === "string" ? input.trxId.trim().toUpperCase() : "";
-  if (!Number.isSafeInteger(packageId) || packageId < 1 || !/^01[3-9]\\d{8}$/.test(senderNumber) || !/^[A-Z0-9-]{6,40}$/.test(trxId))
+  if (!Number.isSafeInteger(packageId) || packageId < 1 || !/^01[3-9]\d{8}$/.test(senderNumber) || !/^[A-Z0-9-]{6,40}$/.test(trxId))
     return NextResponse.json({ error: "Package, ১১ সংখ্যার প্রেরক নম্বর ও Transaction ID দিন।" }, { status: 400 });
   try {
     const result = await db.transaction(async (tx) => {
