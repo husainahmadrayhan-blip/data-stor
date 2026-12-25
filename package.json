@@ -12,7 +12,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:migrate-wallets": "tsx scripts/migrate-wallets.ts",
     "db:import-csv": "tsx scripts/import-csv.ts",
-    "db:setup": "tsx scripts/setup-db.ts"
+    "db:setup": "tsx scripts/setup-db.ts",
+    "db:migrate-saas": "tsx scripts/migrate-saas.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.1",
