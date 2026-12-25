@@ -6,7 +6,7 @@ import { saasPackages, saasPaymentRequests, saasServices, saasSubscriptions } fr
 import { isSameOriginJsonRequest } from "@/lib/wallet";
 
 export const runtime = "nodejs";
-const RECEIVER = process.env.SAAS_PAYMENT_RECEIVER || process.env.PAYMENT_RECEIVER_NUMBER || "01747697869";
+const RECEIVER = process.env.SAAS_PAYMENT_RECEIVER || process.env.PAYMENT_RECEIVER_NUMBER || "";\nconst QR_URL = process.env.NEXT_PUBLIC_SAAS_PAYMENT_QR_URL || "";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -20,14 +20,14 @@ export async function GET() {
       .innerJoin(saasServices, eq(saasPaymentRequests.serviceId, saasServices.id))
       .innerJoin(saasPackages, eq(saasPaymentRequests.packageId, saasPackages.id))
       .where(eq(saasPaymentRequests.userId, user.id)).orderBy(desc(saasPaymentRequests.createdAt)).limit(50);
-    return NextResponse.json({ requests, paymentNumber: RECEIVER }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ requests, paymentNumber: RECEIVER || null, paymentQrUrl: QR_URL || null }, { headers: { "Cache-Control": "no-store" } });
   } catch { return NextResponse.json({ error: "পেমেন্ট তথ্য লোড করা যায়নি।" }, { status: 503 }); }
 }
 
 export async function POST(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "লগইন প্রয়োজন।" }, { status: 401 });
-  if (user.accountStatus !== "approved") return NextResponse.json({ error: "অনুমোদিত অ্যাকাউন্ট প্রয়োজন।" }, { status: 403 });
+  if (user.accountStatus !== "approved") return NextResponse.json({ error: "অনুমোদিত অ্যাকাউন্ট প্রয়োজন।" }, { status: 403 });\n  if (!RECEIVER) return NextResponse.json({ error: "Admin এখনো পেমেন্ট নম্বর কনফিগার করেননি।" }, { status: 503 });
   if (!isSameOriginJsonRequest(request)) return NextResponse.json({ error: "অবৈধ অনুরোধ।" }, { status: 403 });
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "সঠিক তথ্য দিন।" }, { status: 400 }); }
