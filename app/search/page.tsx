@@ -155,6 +155,7 @@ export default function SearchPage() {
         <a className="brand" href="/search"><span className="brand-mark">✓</span><span>BRN Verified<small>নিরাপদ রেকর্ড অনুসন্ধান</small></span></a>
         <nav className="app-nav" aria-label="প্রধান নেভিগেশন">
           <a className="active" href="/search">রেকর্ড খুঁজুন</a>
+          <a href="/services">আমার সার্ভিস</a>
           <a href="/wallet">ওয়ালেট</a>
           {role === "admin" && <a href="/admin">অ্যাডমিন</a>}
         </nav>
