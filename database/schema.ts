@@ -115,3 +115,81 @@ export const paymentRequests = pgTable("payment_requests", {
   userCreatedIdx: index("payment_requests_user_created_idx").on(t.userId, t.createdAt),
   statusCreatedIdx: index("payment_requests_status_created_idx").on(t.status, t.createdAt),
 }));
+
+// Independent SaaS service catalog; existing BRN search and wallet tables remain unchanged.
+export const saasServices = pgTable("saas_services", {
+  id: serial("id").primaryKey(),
+  serviceKey: varchar("service_key", { length: 40 }).notNull().unique(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description").notNull().default(""),
+  enabled: boolean("enabled").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const saasPackages = pgTable("saas_packages", {
+  id: serial("id").primaryKey(),
+  serviceId: integer("service_id").notNull().references(() => saasServices.id, { onDelete: "restrict" }),
+  name: varchar("name", { length: 100 }).notNull(),
+  price: integer("price").notNull(),
+  durationDays: integer("duration_days").notNull(),
+  quotaLimit: integer("quota_limit").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  pricePositive: check("saas_packages_price_positive", sql`${t.price} > 0`),
+  durationPositive: check("saas_packages_duration_positive", sql`${t.durationDays} > 0`),
+  quotaPositive: check("saas_packages_quota_positive", sql`${t.quotaLimit} > 0`),
+  serviceNameUnique: uniqueIndex("saas_packages_service_name_unique").on(t.serviceId, t.name),
+}));
+
+export const saasSubscriptions = pgTable("saas_subscriptions", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  userId: integer("user_id").notNull().references(() => appUsers.id, { onDelete: "cascade" }),
+  serviceId: integer("service_id").notNull().references(() => saasServices.id, { onDelete: "restrict" }),
+  packageId: integer("package_id").notNull().references(() => saasPackages.id, { onDelete: "restrict" }),
+  status: varchar("status", { length: 20 }).notNull().default("pending"),
+  quotaLimit: integer("quota_limit").notNull(),
+  usageCount: integer("usage_count").notNull().default(0),
+  startsAt: timestamp("starts_at", { withTimezone: true }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  approvedByAdminId: integer("approved_by_admin_id").references(() => appUsers.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  statusCheck: check("saas_subscriptions_status_check", sql`${t.status} in ('pending', 'active', 'expired', 'rejected', 'cancelled')`),
+  quotaCheck: check("saas_subscriptions_quota_check", sql`${t.quotaLimit} > 0 and ${t.usageCount} >= 0 and ${t.usageCount} <= ${t.quotaLimit}`),
+  userServiceIdx: index("saas_subscriptions_user_service_idx").on(t.userId, t.serviceId, t.createdAt),
+}));
+
+export const saasPaymentRequests = pgTable("saas_payment_requests", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  userId: integer("user_id").notNull().references(() => appUsers.id, { onDelete: "cascade" }),
+  serviceId: integer("service_id").notNull().references(() => saasServices.id, { onDelete: "restrict" }),
+  packageId: integer("package_id").notNull().references(() => saasPackages.id, { onDelete: "restrict" }),
+  subscriptionId: bigint("subscription_id", { mode: "number" }).notNull().references(() => saasSubscriptions.id, { onDelete: "restrict" }),
+  senderNumber: varchar("sender_number", { length: 20 }).notNull(),
+  trxId: varchar("trx_id", { length: 100 }).notNull().unique(),
+  amount: integer("amount").notNull(),
+  status: varchar("status", { length: 20 }).notNull().default("pending"),
+  adminNote: varchar("admin_note", { length: 300 }),
+  reviewedByAdminId: integer("reviewed_by_admin_id").references(() => appUsers.id),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  amountPositive: check("saas_payment_requests_amount_positive", sql`${t.amount} > 0`),
+  statusCheck: check("saas_payment_requests_status_check", sql`${t.status} in ('pending', 'verified', 'rejected')`),
+  userCreatedIdx: index("saas_payment_requests_user_created_idx").on(t.userId, t.createdAt),
+  statusCreatedIdx: index("saas_payment_requests_status_created_idx").on(t.status, t.createdAt),
+}));
+
+export const saasUsageEvents = pgTable("saas_usage_events", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  userId: integer("user_id").notNull().references(() => appUsers.id, { onDelete: "cascade" }),
+  serviceId: integer("service_id").notNull().references(() => saasServices.id, { onDelete: "restrict" }),
+  subscriptionId: bigint("subscription_id", { mode: "number" }).notNull().references(() => saasSubscriptions.id, { onDelete: "restrict" }),
+  units: integer("units").notNull().default(1),
+  requestKey: varchar("request_key", { length: 100 }).notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  unitsPositive: check("saas_usage_events_units_positive", sql`${t.units} > 0`),
+  userServiceCreatedIdx: index("saas_usage_events_user_service_created_idx").on(t.userId, t.serviceId, t.createdAt),
+}));
