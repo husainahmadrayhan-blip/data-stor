@@ -163,3 +163,17 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   .button{padding:9px 10px;font-size:12px}
   .admin-bar nav a{font-size:11px}
 }
+
+/* Unified SaaS services dashboard */
+.service-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:15px;padding:4px 0 24px}
+.service-card{min-width:0;padding:20px;border:1px solid var(--dark-line);border-radius:17px;background:var(--card-dark);box-shadow:0 14px 32px #050a121c}
+.service-card-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.service-icon{width:48px;height:42px;display:grid;place-items:center;border-radius:12px;background:#1a3e43;color:#8ee5cd;font-weight:900;letter-spacing:.03em}
+.service-state{font-size:11px;color:#83e1c3;background:#153d35;border-radius:999px;padding:5px 9px}
+.service-card h2{margin:17px 0 6px;font-size:21px}
+.service-card>p{color:var(--dark-muted);font-size:13px;line-height:1.6}
+.service-package-list{display:grid;gap:8px;margin-top:15px}
+.service-package{display:grid;gap:5px;padding:12px;border-radius:11px;background:#101b2c;border:1px solid #2b3b53}
+.service-package span{font-size:12px;color:var(--dark-muted)}
+.service-empty{padding:13px;border:1px dashed #52647d;border-radius:11px;color:var(--dark-muted);font-size:13px;line-height:1.5;margin-top:15px}
+.service-card .service-note{font-size:11px;margin:14px 0 0;color:#85d9c3}
