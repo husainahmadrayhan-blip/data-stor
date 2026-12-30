@@ -108,7 +108,9 @@ export default function SearchPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "রেকর্ড আনলক করা যায়নি।");
-      setBalance(data.balance);
+      // The unlock API already completed the Central Wallet settlement. Avoid a second
+      // serial wallet request here; update the displayed balance from the searched price.
+      if (!data.alreadyUnlocked) setBalance((current) => current === null ? current : Math.max(0, current - record.price));
       setResults((current) => current.map((item) => item.id === record.id
         ? { ...item, brn: data.record.brn, maskedBrn: `•••••••••••••${data.record.brn.slice(-4)}`, unlocked: true }
         : item));
@@ -201,7 +203,7 @@ export default function SearchPage() {
               <dl className="record-details"><div><dt>জন্মতারিখ</dt><dd>{formatDob(record.dob)}</dd></div><div><dt>লিঙ্গ</dt><dd>{record.gender || "উল্লেখ নেই"}</dd></div><div><dt>BRN</dt><dd className="record-brn">{record.unlocked ? record.brn : record.maskedBrn}</dd></div></dl>
               {record.unlocked
                 ? <button className="button button-secondary record-action" onClick={() => void copyRecord(record)}>ডেটা কপি করুন</button>
-                : <button className="button button-primary record-action" disabled={unlockingId === record.id} onClick={() => void unlock(record)}>{unlockingId === record.id ? <><span className="spinner" aria-hidden="true" /> আনলক হচ্ছে…</> : "রেকর্ড আনলক করুন — ৳৩০"}</button>}
+                : <button className="button button-primary record-action" disabled={unlockingId === record.id} onClick={() => void unlock(record)}>{unlockingId === record.id ? <><span className="spinner" aria-hidden="true" /> আনলক হচ্ছে…</> : `রেকর্ড আনলক করুন — ৳${record.price}`}</button>}
             </article>
           ))}</div>
           : <div className="state"><span className="state-icon">⌕</span><strong>{total === 0 && (dob || bn || en) ? "কোনো রেকর্ড পাওয়া যায়নি" : "অনুসন্ধান শুরু করুন"}</strong><span>অনুসন্ধানের তথ্য দিয়ে ফলাফল দেখুন।</span></div>}

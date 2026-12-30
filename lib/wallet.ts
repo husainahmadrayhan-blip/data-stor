@@ -1,7 +1,6 @@
 import type { TransactionSql } from "postgres";
 
 export const PAYMENT_RECEIVER_NUMBER = "01747697869";
-export const RECORD_UNLOCK_PRICE = 30;
 export const MAX_WALLET_CREDIT = 100_000;
 export const MAX_WALLET_BALANCE = 2_000_000_000;
 
@@ -81,12 +80,13 @@ export function maskBrn(brn: string): string {
 export function presentSearchRecord(
   row: { id: number; brn: string; dob: string; bn: string; en: string; gender: string },
   unlocked: boolean,
+  unlockPrice = 0,
 ) {
   const visible = {
     id: row.id,
     maskedBrn: maskBrn(row.brn),
     unlocked,
-    price: RECORD_UNLOCK_PRICE,
+    price: unlockPrice,
     dob: row.dob,
     bn: row.bn,
     en: row.en,

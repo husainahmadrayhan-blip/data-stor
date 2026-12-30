@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { birthRecords, recordUnlocks } from "@/database/schema";
 import { hasRegistrationNumberSearchParam } from "@/lib/search";
 import { presentSearchRecord } from "@/lib/wallet";
+import { getCentralDataStorePriceBdt } from "@/lib/service-price";
 export const runtime = "nodejs";
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
@@ -35,7 +36,8 @@ export async function GET(request: NextRequest) {
           .where(and(eq(recordUnlocks.userId, user.id), inArray(recordUnlocks.recordId, rows.map((row) => row.id))))
       : [];
     const unlockedIds = new Set(unlockedRows.map((row) => row.recordId));
-    const results = rows.map((row) => presentSearchRecord(row, unlockedIds.has(row.id)));
+    const unlockPrice = await getCentralDataStorePriceBdt();
+    const results = rows.map((row) => presentSearchRecord(row, unlockedIds.has(row.id), unlockPrice));
     const total = count?.total ?? 0;
     return NextResponse.json({ total, page, limit, pages: Math.ceil(total/limit), results }, { headers: { "Cache-Control": "no-store" } });
   } catch { return NextResponse.json({ error: "Search failed. Database schema ও connection পরীক্ষা করুন।" }, { status: 503 }); }

@@ -7,13 +7,14 @@ import {
   maskBrn,
   parseRecordId,
   presentSearchRecord,
-  RECORD_UNLOCK_PRICE,
   validateCreditInput,
 } from "../lib/wallet";
 
 describe("wallet unlock policy", () => {
-  it("uses a fixed server-side price of 30 taka per record", () => {
-    assert.equal(RECORD_UNLOCK_PRICE, 30);
+  it("uses only the price supplied by the central service configuration", () => {
+    const row = { id: 1, brn: "12345678901234567", dob: "2000-01-02", bn: "Test", en: "Test", gender: "male" };
+    assert.equal(presentSearchRecord(row, false).price, 0);
+    assert.equal(presentSearchRecord(row, false, 7).price, 7);
   });
 
   it("masks all but the last four digits of the BRN", () => {

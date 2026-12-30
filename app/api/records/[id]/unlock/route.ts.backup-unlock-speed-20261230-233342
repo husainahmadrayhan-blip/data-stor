@@ -1,0 +1,47 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { sqlClient } from "@/lib/db";
+import { parseRecordId, takeWalletActionLimit } from "@/lib/wallet";
+export const runtime = "nodejs";
+type RouteContext = { params: Promise<{ id: string }> };
+export async function POST(request: NextRequest, { params }: RouteContext) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Unified Platform session যাচাই করা যায়নি।" }, { status: 401 });
+  const recordId = parseRecordId((await params).id);
+  if (!recordId) return NextResponse.json({ error: "রেকর্ড আইডি সঠিক নয়।" }, { status: 400 });
+  const pricePaisa = Number(request.headers.get("x-platform-service-price-paisa") || 0);
+  const holdId = String(request.headers.get("x-platform-hold-id") || "");
+  if (!Number.isSafeInteger(pricePaisa) || pricePaisa <= 0 || !holdId || holdId.length > 100)
+    return NextResponse.json({ error: "Central Wallet Hold যাচাই করা যায়নি।" }, { status: 503 });
+  const priceBdt = Math.max(1, Math.ceil(pricePaisa / 100));
+  try {
+    const result = await sqlClient.begin(async (tx) => {
+      const [previousUnlock] = await tx`SELECT id, platform_transaction_id FROM record_unlocks WHERE user_id = ${user.id} AND record_id = ${recordId}`;
+      const [record] = await tx`SELECT id, brn, dob::text AS dob, name_bn, name_en, gender FROM birth_records WHERE id = ${recordId}`;
+      if (!record) return { kind: "not-found" as const };
+      if (previousUnlock) return { kind: "already-unlocked" as const, record, platformTransactionId: previousUnlock.platform_transaction_id };
+      if (!await takeWalletActionLimit(tx, "record-unlock", user.id, 60, 30)) return { kind: "rate-limit" as const };
+      await tx`INSERT INTO wallets (user_id) VALUES (${user.id}) ON CONFLICT (user_id) DO NOTHING`;
+      const [wallet] = await tx`SELECT id FROM wallets WHERE user_id = ${user.id}`;
+      if (!wallet) throw new Error("LOCAL_AUDIT_WALLET_NOT_FOUND");
+      const [transaction] = await tx`INSERT INTO wallet_transactions
+        (wallet_id, type, amount, balance_before, balance_after, reason, reference_id, idempotency_key)
+        VALUES (${wallet.id}, 'DEBIT', ${priceBdt}, 0, 0, 'Unified Platform Central Wallet settled',
+        ${String(recordId)}, ${"platform-unlock:" + holdId})
+        ON CONFLICT (idempotency_key) DO UPDATE SET idempotency_key = EXCLUDED.idempotency_key RETURNING id`;
+      if (!transaction) throw new Error("AUDIT_TRANSACTION_FAILED");
+      await tx`INSERT INTO record_unlocks (user_id, record_id, transaction_id, platform_transaction_id, price)
+        VALUES (${user.id}, ${recordId}, ${transaction.id}, ${holdId}, ${priceBdt})`;
+      return { kind: "unlocked" as const, record };
+    });
+    if (result.kind === "not-found") return NextResponse.json({ error: "রেকর্ড পাওয়া যায়নি।" }, { status: 404 });
+    if (result.kind === "rate-limit") return NextResponse.json({ error: "খুব দ্রুত অনুরোধ করা হয়েছে। এক মিনিট পরে আবার চেষ্টা করুন।" }, { status: 429, headers: { "Retry-After": "60" } });
+    return NextResponse.json({ unlocked: true, alreadyUnlocked: result.kind === "already-unlocked", billing: "central",
+      platformTransactionId: result.kind === "already-unlocked" ? result.platformTransactionId : null,
+      record: { id: result.record.id, brn: result.record.brn, dob: result.record.dob, bn: result.record.name_bn, en: result.record.name_en, gender: result.record.gender }
+    }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    console.error("Central Wallet record unlock transaction failed.");
+    return NextResponse.json({ error: "রেকর্ড আনলক করা যায়নি। পরে আবার চেষ্টা করুন।" }, { status: 503 });
+  }
+}

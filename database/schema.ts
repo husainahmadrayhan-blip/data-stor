@@ -18,6 +18,7 @@ export const birthRecords = pgTable("birth_records", {
 export const appUsers = pgTable("app_users", {
   id: serial("id").primaryKey(),
   username: varchar("username", { length: 80 }).notNull().unique(),
+  platformUserId: integer("platform_user_id").unique(),
   passwordHash: text("password_hash").notNull(),
   role: varchar("role", { length: 20 }).notNull().default("user"),
   approved: boolean("approved").notNull().default(false),
@@ -66,7 +67,8 @@ export const recordUnlocks = pgTable("record_unlocks", {
   id: bigserial("id", { mode: "number" }).primaryKey(),
   userId: integer("user_id").notNull().references(() => appUsers.id, { onDelete: "cascade" }),
   recordId: bigint("record_id", { mode: "number" }).notNull().references(() => birthRecords.id, { onDelete: "restrict" }),
-  transactionId: bigint("transaction_id", { mode: "number" }).notNull().unique().references(() => walletTransactions.id),
+  transactionId: bigint("transaction_id", { mode: "number" }).unique().references(() => walletTransactions.id),
+  platformTransactionId: varchar("platform_transaction_id", { length: 100 }),
   price: integer("price").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({

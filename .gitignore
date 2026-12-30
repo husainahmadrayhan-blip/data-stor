@@ -17,3 +17,5 @@ drizzle/
 *.sql.gz
 *.tsbuildinfo
 *.tmp
+.vercel
+.env*
